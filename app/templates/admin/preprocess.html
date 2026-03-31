@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}数据预处理 - 管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="breadcrumb-custom">
+        <a href="{{ url_for('dashboard.index') }}">首页</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <a href="{{ url_for('admin.index') }}">管理后台</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span>数据预处理</span>
+    </div>
+    <h1 class="page-title">数据预处理</h1>
+    <p class="page-subtitle">数据清洗、缺失值填充、异常值处理</p>
+</div>
+
+<!-- Action Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-1" style="cursor:pointer;" onclick="runPreprocess()">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="stat-icon green"><i class="bi bi-funnel"></i></div>
+                <div>
+                    <h6 style="color:var(--text-primary);margin-bottom:2px;font-weight:600;">执行完整预处理</h6>
+                    <small style="color:var(--text-muted);">清洗 + 填充 + 异常值处理</small>
+                </div>
+            </div>
+            <div style="font-size:0.8rem;color:var(--green-light);">
+                开始处理 <i class="bi bi-arrow-right"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-2" style="cursor:pointer;" onclick="loadQualityReport()">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="stat-icon blue"><i class="bi bi-clipboard-data"></i></div>
+                <div>
+                    <h6 style="color:var(--text-primary);margin-bottom:2px;font-weight:600;">数据质量报告</h6>
+                    <small style="color:var(--text-muted);">缺失率、异常值、质量评分</small>
+                </div>
+            </div>
+            <div style="font-size:0.8rem;color:var(--blue-glow);">
+                查看报告 <i class="bi bi-arrow-right"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-3">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="stat-icon amber"><i class="bi bi-info-circle"></i></div>
+                <div>
+                    <h6 style="color:var(--text-primary);margin-bottom:2px;font-weight:600;">预处理说明</h6>
+                    <small style="color:var(--text-muted);">处理流程与策略</small>
+                </div>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-secondary);line-height:1.6;">
+                1. 去重 + 格式标准化<br>
+                2. 超出国标范围的值标记为 NaN<br>
+                3. 线性插值 / 月均值填充缺失值<br>
+                4. IQR 检测异常值，月均值替换<br>
+                5. 重新计算 AQI 等级
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Area -->
+<div class="glass-card mb-4 animate-in" id="progressCard" style="display:none;">
+    <div class="card-header-custom">
+        <i class="bi bi-arrow-repeat"></i>
+        处理进度
+    </div>
+    <div id="progressContent" style="padding:30px;text-align:center;color:var(--text-secondary);">
+        <div class="spinner-border" style="color:var(--green-primary);" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-3 mb-0">正在执行预处理，请稍候...</p>
+    </div>
+</div>
+
+<!-- Result Area -->
+<div class="glass-card animate-in" id="resultCard" style="display:none;">
+    <div class="card-header-custom">
+        <i class="bi bi-check-circle"></i>
+        处理结果
+    </div>
+    <div id="resultContent" style="padding:16px 0;">
+    </div>
+</div>
+
+<!-- Quality Report Area -->
+<div class="glass-card animate-in mt-4" id="qualityCard" style="display:none;">
+    <div class="card-header-custom">
+        <i class="bi bi-clipboard-data"></i>
+        数据质量报告
+    </div>
+    <div id="qualityContent" style="padding:16px 0;">
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function runPreprocess() {
+    const card = document.getElementById('progressCard');
+    const content = document.getElementById('progressContent');
+    const resultCard = document.getElementById('resultCard');
+    card.style.display = 'block';
+    resultCard.style.display = 'none';
+    content.innerHTML = `
+        <div class="spinner-border" style="color:var(--green-primary);" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-3 mb-0">正在执行预处理，处理 87,000+ 条数据可能需要 1-2 分钟...</p>
+    `;
+
+    fetch("{{ url_for('admin.api_preprocess') }}", { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            card.style.display = 'none';
+            resultCard.style.display = 'block';
+
+            if (data.success) {
+                const r = data.report;
+                document.getElementById('resultContent').innerHTML = `
+                    <div class="row g-3">
+                        <div class="col-3 text-center">
+                            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;">原始记录</div>
+                            <div style="font-size:1.3rem;font-weight:700;color:var(--text-primary);font-family:'JetBrains Mono',monospace;">
+                                ${(r['原始记录数'] || 0).toLocaleString()}
+                            </div>
+                        </div>
+                        <div class="col-3 text-center">
+                            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;">清洗移除</div>
+                            <div style="font-size:1.3rem;font-weight:700;color:var(--amber-warn);font-family:'JetBrains Mono',monospace;">
+                                ${(r['清洗移除数'] || 0).toLocaleString()}
+                            </div>
+                        </div>
+                        <div class="col-3 text-center">
+                            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;">异常值处理</div>
+                            <div style="font-size:1.3rem;font-weight:700;color:var(--cyan-accent);font-family:'JetBrains Mono',monospace;">
+                                ${Object.values(r['异常值处理统计'] || {}).reduce((a,b) => a+b, 0).toLocaleString()}
+                            </div>
+                        </div>
+                        <div class="col-3 text-center">
+                            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;">数据库更新</div>
+                            <div style="font-size:1.3rem;font-weight:700;color:var(--green-light);font-family:'JetBrains Mono',monospace;">
+                                ${(r['数据库更新数'] || 0).toLocaleString()}
+                            </div>
+                        </div>
+                    </div>
+                    <hr style="border-color:var(--border-color);margin:16px 0;">
+                    <div style="font-size:0.85rem;color:var(--text-secondary);">
+                        质量评分: <strong style="color:var(--green-light);">${r['预处理前质量']?.['数据质量评分'] || 'N/A'}</strong>
+                        → <strong style="color:var(--green-light);">${r['预处理后质量']?.['评分'] || 'N/A'}</strong>
+                    </div>
+                `;
+            }
+        })
+        .catch(err => {
+            content.innerHTML = `<p style="color:var(--red-alert);">处理失败: ${err.message}</p>`;
+        });
+}
+
+function loadQualityReport() {
+    const card = document.getElementById('qualityCard');
+    const content = document.getElementById('qualityContent');
+    card.style.display = 'block';
+    content.innerHTML = `<div style="text-align:center;padding:20px;color:var(--text-muted);">
+        <div class="spinner-border" style="color:var(--blue-glow);" role="status"></div>
+        <p class="mt-3">正在生成质量报告...</p>
+    </div>`;
+
+    fetch("{{ url_for('admin.api_quality_report') }}")
+        .then(r => r.json())
+        .then(data => {
+            const missing = data['各指标缺失率'] || [];
+            const outliers = data['异常值检测'] || [];
+            const score = data['数据质量评分'] || 'N/A';
+
+            content.innerHTML = `
+                <div class="row g-4">
+                    <div class="col-lg-8">
+                        <h6 style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:12px;">各指标缺失率</h6>
+                        <div class="table-responsive">
+                            <table class="table table-custom mb-0">
+                                <thead><tr><th>指标</th><th>总记录数</th><th>缺失数</th><th>缺失率</th><th>有效率</th></tr></thead>
+                                <tbody>
+                                    ${missing.map(m => `<tr>
+                                        <td><strong>${m['指标']}</strong></td>
+                                        <td style="font-family:'JetBrains Mono',monospace;">${m['总记录数'].toLocaleString()}</td>
+                                        <td>${m['缺失数']}</td>
+                                        <td style="color:${m['缺失率(%)'] > 5 ? 'var(--red-alert)' : 'var(--green-light)'};">${m['缺失率(%)']}%</td>
+                                        <td>${m['有效率(%)']}%</td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div style="text-align:center;padding:20px;">
+                            <div style="font-size:3rem;font-weight:700;color:${score >= 90 ? 'var(--green-light)' : score >= 70 ? 'var(--amber-warn)' : 'var(--red-alert)'};font-family:'JetBrains Mono',monospace;">
+                                ${score}
+                            </div>
+                            <div style="color:var(--text-muted);font-size:0.85rem;">数据质量评分</div>
+                        </div>
+                        <h6 style="color:var(--text-secondary);font-size:0.82rem;margin:16px 0 8px;">异常值检测 (IQR)</h6>
+                        ${outliers.map(o => `
+                            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-color);font-size:0.82rem;">
+                                <span>${o['指标']}</span>
+                                <span style="color:var(--amber-warn);">${o['异常值数(IQR)']} 个</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        })
+        .catch(err => {
+            content.innerHTML = `<p style="color:var(--red-alert);">加载失败: ${err.message}</p>`;
+        });
+}
+</script>
+{% endblock %}

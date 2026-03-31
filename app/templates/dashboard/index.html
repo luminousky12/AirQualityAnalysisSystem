@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+
+{% block title %}数据总览 - {{ app_name }}{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header">
+    <div class="breadcrumb-custom">
+        <a href="{{ url_for('dashboard.index') }}">首页</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span>数据总览</span>
+    </div>
+    <h1 class="page-title">数据总览</h1>
+    <p class="page-subtitle">城市空气质量监测数据实时概览与关键指标统计</p>
+</div>
+
+<!-- Welcome Banner -->
+<div class="glass-card mb-4 animate-in" style="
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(37, 99, 235, 0.06));
+    border-color: rgba(16, 185, 129, 0.2);
+    padding: 32px;
+">
+    <div class="row align-items-center">
+        <div class="col-md-8">
+            <h2 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 8px;">
+                欢迎使用空气质量分析系统
+            </h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0;">
+                本系统基于 Python 技术栈构建，集成了数据采集、清洗分析、可视化展示与智能预测功能，
+                覆盖全国主要城市的空气质量监测数据。
+            </p>
+        </div>
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <span style="
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 8px 18px;
+                background: rgba(16, 185, 129, 0.1);
+                border: 1px solid rgba(16, 185, 129, 0.2);
+                border-radius: 20px;
+                font-size: 0.82rem;
+                color: var(--green-light);
+            ">
+                <span style="width:8px;height:8px;border-radius:50%;background:var(--green-primary);display:inline-block;animation:pulse 2s infinite;"></span>
+                系统运行正常
+            </span>
+            <style>
+                @keyframes pulse {
+                    0%, 100% { opacity: 1; }
+                    50% { opacity: 0.4; }
+                }
+            </style>
+        </div>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-3 col-md-6">
+        <div class="stat-card green animate-in animate-delay-1">
+            <div class="stat-icon green">
+                <i class="bi bi-geo-alt"></i>
+            </div>
+            <div class="stat-value green">{{ stats.city_count }}</div>
+            <div class="stat-label">监测城市数</div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="stat-card blue animate-in animate-delay-2">
+            <div class="stat-icon blue">
+                <i class="bi bi-database"></i>
+            </div>
+            <div class="stat-value blue">{{ '{:,}'.format(stats.total_records) }}</div>
+            <div class="stat-label">数据总量 (条)</div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="stat-card amber animate-in animate-delay-3">
+            <div class="stat-icon amber">
+                <i class="bi bi-speedometer2"></i>
+            </div>
+            <div class="stat-value amber">{{ stats.avg_aqi }}</div>
+            <div class="stat-label">最新 AQI 均值</div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="stat-card cyan animate-in animate-delay-4">
+            <div class="stat-icon cyan">
+                <i class="bi bi-clock-history"></i>
+            </div>
+            <div class="stat-value cyan">{{ stats.date_end[-5:] if stats.date_end else '--' }}</div>
+            <div class="stat-label">数据更新至</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <!-- AQI Trend Chart -->
+    <div class="col-lg-8">
+        <div class="glass-card animate-in animate-delay-2">
+            <div class="card-header-custom">
+                <i class="bi bi-graph-up"></i>
+                AQI 近期趋势
+            </div>
+            <div id="aqiTrendChart" class="chart-container" style="min-height:320px;"></div>
+        </div>
+    </div>
+
+    <!-- Quality Distribution -->
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-3">
+            <div class="card-header-custom">
+                <i class="bi bi-pie-chart"></i>
+                空气质量等级分布
+            </div>
+            <div id="qualityPieChart" class="chart-container" style="min-height:320px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Second Charts Row -->
+<div class="row g-4 mb-4">
+    <!-- City Comparison -->
+    <div class="col-lg-6">
+        <div class="glass-card animate-in animate-delay-2">
+            <div class="card-header-custom">
+                <i class="bi bi-bar-chart"></i>
+                各城市 AQI 均值对比
+            </div>
+            <div id="cityCompareChart" class="chart-container" style="min-height:300px;"></div>
+        </div>
+    </div>
+
+    <!-- Pollutant Radar -->
+    <div class="col-lg-6">
+        <div class="glass-card animate-in animate-delay-3">
+            <div class="card-header-custom">
+                <i class="bi bi-diagram-3"></i>
+                主要污染物指标概览
+            </div>
+            <div id="pollutantRadarChart" class="chart-container" style="min-height:300px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Data Table -->
+<div class="glass-card animate-in animate-delay-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="card-header-custom mb-0">
+            <i class="bi bi-table"></i>
+            最新监测数据
+        </div>
+        <a href="{{ url_for('data_manage.query') }}" class="btn btn-outline-custom btn-sm" style="font-size:0.8rem;">
+            查看全部 <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom mb-0">
+            <thead>
+                <tr>
+                    <th>城市</th>
+                    <th>日期</th>
+                    <th>AQI</th>
+                    <th>PM2.5</th>
+                    <th>PM10</th>
+                    <th>SO2</th>
+                    <th>NO2</th>
+                    <th>CO</th>
+                    <th>O3</th>
+                    <th>等级</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in recent_data %}
+                <tr>
+                    <td><strong>{{ row.city }}</strong></td>
+                    <td>{{ row.date }}</td>
+                    <td>
+                        <span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:{% if row.aqi <= 50 %}var(--green-light){% elif row.aqi <= 100 %}var(--amber-warn){% elif row.aqi <= 150 %}#f97316{% else %}var(--red-alert){% endif %};">
+                            {{ row.aqi }}
+                        </span>
+                    </td>
+                    <td>{{ row.pm25 }}</td>
+                    <td>{{ row.pm10 }}</td>
+                    <td>{{ row.so2 }}</td>
+                    <td>{{ row.no2 }}</td>
+                    <td>{{ row.co }}</td>
+                    <td>{{ row.o3 }}</td>
+                    <td>
+                        <span class="badge badge-quality {% if row.quality_level == '优' %}badge-excellent{% elif row.quality_level == '良' %}badge-good{% elif '轻度' in row.quality_level %}badge-light{% else %}badge-moderate{% endif %}">
+                            {{ row.quality_level }}
+                        </span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10" class="text-center" style="padding:40px;color:var(--text-muted);">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        暂无数据
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const trendData = {{ stats.trend_data | tojson }};
+const cityAqi = {{ stats.city_aqi | tojson }};
+const levelDist = {{ stats.level_dist | tojson }};
+const pollutantAvg = {{ stats.pollutant_avg | tojson }};
+
+const levelColors = {'优':'#10b981','良':'#f59e0b','轻度污染':'#f97316','中度污染':'#ef4444','重度污染':'#7c2d12','严重污染':'#450a0a'};
+
+// ── AQI Trend Chart ──
+const aqiTrend = echarts.init(document.getElementById('aqiTrendChart'));
+const cities = Object.keys(trendData);
+const trendDates = trendData[cities[0]]?.dates || [];
+const seriesColors = ['#10b981', '#3b82f6', '#06b6d4', '#f59e0b', '#ef4444'];
+
+aqiTrend.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', backgroundColor: 'rgba(15,31,61,0.9)', borderColor: 'rgba(37,99,235,0.2)', textStyle: { color: '#f1f5f9' } },
+    legend: { data: cities, top: 0, textStyle: { color: '#94a3b8' } },
+    grid: { left: '3%', right: '4%', bottom: '3%', top: 40, containLabel: true },
+    xAxis: { type: 'category', data: trendDates,
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.15)' } },
+        axisLabel: { color: '#64748b' }
+    },
+    yAxis: { type: 'value', name: 'AQI', nameTextStyle: { color: '#64748b' },
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.15)' } },
+        splitLine: { lineStyle: { color: 'rgba(148,163,184,0.06)' } },
+        axisLabel: { color: '#64748b' }
+    },
+    series: cities.map((city, i) => ({
+        name: city, type: 'line', smooth: true,
+        data: trendData[city]?.values || [],
+        lineStyle: { color: seriesColors[i % seriesColors.length], width: 2.5 },
+        itemStyle: { color: seriesColors[i % seriesColors.length] },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+            {offset:0,color:seriesColors[i % seriesColors.length] + '33'},{offset:1,color:seriesColors[i % seriesColors.length] + '00'}
+        ]) },
+        symbol: 'circle', symbolSize: 6
+    }))
+});
+
+// ── Quality Pie Chart ──
+const qualityPie = echarts.init(document.getElementById('qualityPieChart'));
+qualityPie.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'item', backgroundColor: 'rgba(15,31,61,0.9)', borderColor: 'rgba(37,99,235,0.2)', textStyle: { color: '#f1f5f9' } },
+    legend: { orient: 'vertical', right: 10, top: 'center', textStyle: { color: '#94a3b8', fontSize: 12 } },
+    series: [{
+        type: 'pie', radius: ['45%', '72%'], center: ['35%', '50%'],
+        avoidLabelOverlap: false,
+        itemStyle: { borderRadius: 6, borderColor: '#0a1628', borderWidth: 2 },
+        label: { show: false },
+        emphasis: { label: { show: true, fontSize: 14, fontWeight: 'bold', color: '#f1f5f9' } },
+        data: levelDist.map(d => ({ value: d.value, name: d.name, itemStyle: { color: levelColors[d.name] || '#64748b' } }))
+    }]
+});
+
+// ── City Comparison Bar Chart ──
+const cityCompare = echarts.init(document.getElementById('cityCompareChart'));
+const sortedCities = [...cityAqi].sort((a,b) => b.aqi - a.aqi);
+cityCompare.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', backgroundColor: 'rgba(15,31,61,0.9)', borderColor: 'rgba(37,99,235,0.2)', textStyle: { color: '#f1f5f9' } },
+    grid: { left: '3%', right: '4%', bottom: '3%', top: 10, containLabel: true },
+    xAxis: { type: 'value', axisLabel: { color: '#64748b' },
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.15)' } },
+        splitLine: { lineStyle: { color: 'rgba(148,163,184,0.06)' } }
+    },
+    yAxis: { type: 'category', data: sortedCities.map(c => c.city),
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.15)' } },
+        axisLabel: { color: '#94a3b8', fontSize: 12 }
+    },
+    series: [{
+        type: 'bar', barWidth: 18, data: sortedCities.map(c => c.aqi),
+        itemStyle: {
+            borderRadius: [0, 6, 6, 0],
+            color: function(params) {
+                const v = params.value;
+                if (v <= 50) return '#10b981';
+                if (v <= 100) return '#f59e0b';
+                if (v <= 150) return '#f97316';
+                return '#ef4444';
+            }
+        }
+    }]
+});
+
+// ── Pollutant Radar Chart ──
+const pollutantRadar = echarts.init(document.getElementById('pollutantRadarChart'));
+pollutantRadar.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { backgroundColor: 'rgba(15,31,61,0.9)', borderColor: 'rgba(37,99,235,0.2)', textStyle: { color: '#f1f5f9' } },
+    radar: {
+        indicator: [
+            { name: 'PM2.5', max: 150 }, { name: 'PM10', max: 200 },
+            { name: 'SO2', max: 50 }, { name: 'NO2', max: 80 },
+            { name: 'CO', max: 4 }, { name: 'O3', max: 200 }
+        ],
+        center: ['50%', '55%'], radius: '65%',
+        axisName: { color: '#94a3b8', fontSize: 11 },
+        splitArea: { areaStyle: { color: ['rgba(37,99,235,0.02)', 'rgba(37,99,235,0.04)'] } },
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.1)' } },
+        splitLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } }
+    },
+    series: [{
+        type: 'radar',
+        data: [{
+            value: [pollutantAvg.pm25, pollutantAvg.pm10, pollutantAvg.so2, pollutantAvg.no2, pollutantAvg.co, pollutantAvg.o3],
+            name: '均值',
+            areaStyle: { color: 'rgba(16,185,129,0.15)' },
+            lineStyle: { color: '#10b981', width: 2 },
+            itemStyle: { color: '#10b981' }
+        }]
+    }]
+});
+
+window.addEventListener('resize', function() {
+    aqiTrend.resize(); qualityPie.resize(); cityCompare.resize(); pollutantRadar.resize();
+});
+</script>
+{% endblock %}

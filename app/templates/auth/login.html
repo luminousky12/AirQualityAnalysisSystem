@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 城市空气质量数据分析与可视化系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy-deep: #0a1628;
+            --navy-dark: #0f1f3d;
+            --navy-mid: #162d50;
+            --blue-accent: #2563eb;
+            --green-primary: #10b981;
+            --green-light: #34d399;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border-color: rgba(148, 163, 184, 0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--navy-deep);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Animated atmospheric background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background:
+                radial-gradient(ellipse 600px 400px at 30% 40%, rgba(37, 99, 235, 0.08) 0%, transparent 70%),
+                radial-gradient(ellipse 500px 350px at 70% 60%, rgba(16, 185, 129, 0.07) 0%, transparent 70%),
+                radial-gradient(ellipse 400px 300px at 50% 30%, rgba(6, 182, 212, 0.05) 0%, transparent 70%);
+            animation: bgFloat 20s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes bgFloat {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(20px, -30px) rotate(1deg); }
+            66% { transform: translate(-15px, 20px) rotate(-1deg); }
+        }
+
+        /* Grid overlay */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image:
+                linear-gradient(rgba(37, 99, 235, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(37, 99, 235, 0.025) 1px, transparent 1px);
+            background-size: 80px 80px;
+            pointer-events: none;
+        }
+
+        /* Floating particles */
+        .particle {
+            position: fixed;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.3);
+            pointer-events: none;
+            animation: particleFloat linear infinite;
+        }
+
+        @keyframes particleFloat {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+
+        .login-wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 440px;
+            padding: 20px;
+        }
+
+        .login-card {
+            background: rgba(15, 31, 61, 0.75);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 48px 40px;
+            animation: cardEntry 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        @keyframes cardEntry {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .login-logo {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, var(--green-primary), var(--blue-accent));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+            margin: 0 auto 20px;
+            box-shadow: 0 8px 30px rgba(16, 185, 129, 0.3);
+        }
+
+        .login-header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .login-header p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 1rem;
+            transition: color 0.3s ease;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            background: rgba(10, 22, 40, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px 16px 12px 46px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            font-family: inherit;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .input-wrapper input:focus {
+            border-color: var(--green-primary);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+            background: rgba(10, 22, 40, 0.8);
+        }
+
+        .input-wrapper input:focus + i,
+        .input-wrapper input:focus ~ i {
+            color: var(--green-primary);
+        }
+
+        .input-wrapper input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .remember-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .remember-row .form-check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .remember-row .form-check input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+            background: rgba(10, 22, 40, 0.6);
+            cursor: pointer;
+        }
+
+        .remember-row .form-check input[type="checkbox"]:checked {
+            background-color: var(--green-primary);
+            border-color: var(--green-primary);
+        }
+
+        .remember-row .form-check label {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .remember-row a {
+            font-size: 0.82rem;
+            color: var(--green-primary);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .remember-row a:hover {
+            color: var(--green-light);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 13px;
+            background: linear-gradient(135deg, var(--green-primary), #059669);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 0.95rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(16, 185, 129, 0.4);
+            background: linear-gradient(135deg, var(--green-light), var(--green-primary));
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 28px 0;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+        }
+
+        .divider span {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .register-link {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .register-link a {
+            color: var(--green-primary);
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.2s;
+        }
+
+        .register-link a:hover {
+            color: var(--green-light);
+        }
+
+        .demo-hint {
+            margin-top: 24px;
+            padding: 14px 16px;
+            background: rgba(37, 99, 235, 0.06);
+            border: 1px solid rgba(37, 99, 235, 0.12);
+            border-radius: 10px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .demo-hint strong {
+            color: var(--text-secondary);
+        }
+
+        .demo-hint code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(10, 22, 40, 0.5);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: var(--green-light);
+            font-size: 0.78rem;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 3px; }
+
+        @media (max-width: 480px) {
+            .login-card { padding: 36px 24px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Floating particles -->
+    <div class="particle" style="left:10%;animation-duration:12s;animation-delay:0s;width:3px;height:3px;"></div>
+    <div class="particle" style="left:25%;animation-duration:15s;animation-delay:2s;width:5px;height:5px;background:rgba(37,99,235,0.2);"></div>
+    <div class="particle" style="left:50%;animation-duration:10s;animation-delay:4s;"></div>
+    <div class="particle" style="left:75%;animation-duration:14s;animation-delay:1s;width:6px;height:6px;background:rgba(6,182,212,0.25);"></div>
+    <div class="particle" style="left:90%;animation-duration:11s;animation-delay:3s;"></div>
+    <div class="particle" style="left:40%;animation-duration:16s;animation-delay:5s;width:3px;height:3px;background:rgba(37,99,235,0.3);"></div>
+    <div class="particle" style="left:60%;animation-duration:13s;animation-delay:6s;width:4px;height:4px;"></div>
+
+    <div class="login-wrapper">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">
+                    <i class="bi bi-wind"></i>
+                </div>
+                <h1>空气质量分析系统</h1>
+                <p>登录以访问数据分析与可视化平台</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-dismissible fade show mb-3" style="
+                            background: {% if category == 'danger' %}rgba(239,68,68,0.1){% else %}rgba(37,99,235,0.1){% endif %};
+                            border: 1px solid {% if category == 'danger' %}rgba(239,68,68,0.2){% else %}rgba(37,99,235,0.2){% endif %};
+                            color: {% if category == 'danger' %}#ef4444{% else %}#3b82f6{% endif %};
+                            border-radius: 10px;
+                            font-size: 0.85rem;
+                        ">
+                            <i class="bi {% if category == 'danger' %}bi-exclamation-triangle{% else %}bi-info-circle{% endif %} me-2"></i>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('auth.login') }}">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <div class="input-wrapper">
+                        <input type="text" name="username" placeholder="请输入用户名" required autocomplete="username">
+                        <i class="bi bi-person"></i>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>密码</label>
+                    <div class="input-wrapper">
+                        <input type="password" name="password" placeholder="请输入密码" required autocomplete="current-password">
+                        <i class="bi bi-lock"></i>
+                    </div>
+                </div>
+
+                <div class="remember-row">
+                    <div class="form-check">
+                        <input type="checkbox" name="remember" id="remember">
+                        <label for="remember">记住我</label>
+                    </div>
+                    <a href="#">忘记密码？</a>
+                </div>
+
+                <button type="submit" class="btn-login">登 录</button>
+            </form>
+
+            <div class="divider">
+                <span>还没有账号？</span>
+            </div>
+
+            <div class="register-link">
+                立即 <a href="{{ url_for('auth.register') }}">注册新账号</a>
+            </div>
+
+            <div class="demo-hint">
+                <strong>演示账号：</strong><br>
+                管理员: <code>admin</code> / <code>admin123</code>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

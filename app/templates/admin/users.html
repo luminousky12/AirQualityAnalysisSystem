@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理 - 管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="breadcrumb-custom">
+        <a href="{{ url_for('dashboard.index') }}">首页</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <a href="{{ url_for('admin.index') }}">管理后台</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span>用户管理</span>
+    </div>
+    <h1 class="page-title">用户管理</h1>
+    <p class="page-subtitle">管理系统注册用户与角色权限</p>
+</div>
+
+<!-- Action Bar -->
+<div class="d-flex justify-content-between align-items-center mb-4 animate-in">
+    <div class="d-flex gap-2">
+        <div style="position:relative;">
+            <input type="text" class="form-control-custom" placeholder="搜索用户..."
+                   style="padding-left:40px;width:260px;">
+            <i class="bi bi-search" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text-muted);"></i>
+        </div>
+        <select class="form-select form-control-custom" style="width:140px;">
+            <option value="">全部角色</option>
+            <option value="admin">管理员</option>
+            <option value="researcher">研究员</option>
+            <option value="user">普通用户</option>
+        </select>
+    </div>
+    <button class="btn btn-primary-custom">
+        <i class="bi bi-plus-lg me-1"></i> 添加用户
+    </button>
+</div>
+
+<!-- Users Table -->
+<div class="glass-card animate-in animate-delay-1">
+    <div class="table-responsive">
+        <table class="table table-custom mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>用户名</th>
+                    <th>邮箱</th>
+                    <th>角色</th>
+                    <th>状态</th>
+                    <th>注册时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="usersTableBody">
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="user-avatar" style="width:32px;height:32px;font-size:0.75rem;border-radius:8px;">{{ u.username[0]|upper }}</div>
+                            <span>{{ u.username }}</span>
+                        </div>
+                    </td>
+                    <td>{{ u.email or '--' }}</td>
+                    <td>
+                        {% if u.role == 'admin' %}
+                        <span class="badge badge-excellent">管理员</span>
+                        {% elif u.role == 'researcher' %}
+                        <span class="badge badge-good">研究员</span>
+                        {% else %}
+                        <span class="badge" style="background:rgba(100,116,139,0.15);color:var(--text-secondary);">普通用户</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span style="display:inline-flex;align-items:center;gap:4px;color:var(--green-light);font-size:0.82rem;">
+                            <span style="width:6px;height:6px;border-radius:50%;background:var(--green-primary);"></span>
+                            正常
+                        </span>
+                    </td>
+                    <td style="color:var(--text-muted);font-size:0.82rem;">{{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else '--' }}</td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <button class="btn btn-sm" style="color:var(--text-muted);padding:4px 8px;" title="编辑">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm" style="color:var(--red-alert);padding:4px 8px;" title="禁用">
+                                <i class="bi bi-lock"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center" style="padding:40px;color:var(--text-muted);">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        暂无用户
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

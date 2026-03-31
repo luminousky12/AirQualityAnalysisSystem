@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% block title %}AQI 预测 - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="breadcrumb-custom">
+        <a href="{{ url_for('dashboard.index') }}">首页</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span>AQI 预测</span>
+    </div>
+    <h1 class="page-title">AQI 智能预测</h1>
+    <p class="page-subtitle">基于机器学习的空气质量指数预测</p>
+</div>
+
+<!-- 控制面板 -->
+<div class="glass-card mb-4 animate-in">
+    <div class="row g-3 align-items-end">
+        <div class="col-lg-3 col-md-4">
+            <label class="form-label-custom">预测城市</label>
+            <select class="form-select form-control-custom" id="predCity">
+                <option>北京</option><option>上海</option><option>广州</option><option>深圳</option>
+                <option>成都</option><option>武汉</option><option>杭州</option><option>南京</option>
+                <option>重庆</option><option>西安</option><option>天津</option><option>苏州</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <label class="form-label-custom">预测天数</label>
+            <select class="form-select form-control-custom" id="predDays">
+                <option value="7" selected>7天</option>
+                <option value="14">14天</option>
+                <option value="30">30天</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <button class="btn btn-primary-custom w-100" id="predictBtn" onclick="runPrediction()">
+                <i class="bi bi-play-fill me-1"></i> 开始预测
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 加载状态 -->
+<div class="glass-card mb-4" id="predLoading" style="display:none;">
+    <div style="text-align:center;padding:60px;color:var(--text-secondary);">
+        <div class="spinner-border" style="color:var(--green-primary);width:3rem;height:3rem;" role="status"></div>
+        <p class="mt-3">正在训练模型并生成预测，请稍候（约 10 秒）...</p>
+    </div>
+</div>
+
+<!-- 结果区域 -->
+<div id="predResult" style="display:none;">
+    <!-- 模型指标 -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card green animate-in animate-delay-1">
+                <div class="stat-icon green"><i class="bi bi-bullseye"></i></div>
+                <div class="stat-value green" id="metricDirAcc">--</div>
+                <div class="stat-label">方向准确率 (%)</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card blue animate-in animate-delay-2">
+                <div class="stat-icon blue"><i class="bi bi-speedometer"></i></div>
+                <div class="stat-value blue" id="metricRmse">--</div>
+                <div class="stat-label">RMSE</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card amber animate-in animate-delay-3">
+                <div class="stat-icon amber"><i class="bi bi-rulers"></i></div>
+                <div class="stat-value amber" id="metricMae">--</div>
+                <div class="stat-label">MAE</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="stat-card cyan animate-in animate-delay-4">
+                <div class="stat-icon cyan"><i class="bi bi-graph-up"></i></div>
+                <div class="stat-value cyan" id="metricR2">--</div>
+                <div class="stat-label">R²</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预测图表 -->
+    <div class="glass-card animate-in mb-4">
+        <div class="card-header-custom">
+            <i class="bi bi-graph-up"></i>
+            AQI 预测结果 - <span id="predCityName"></span>
+        </div>
+        <div id="predictionChart" class="chart-container" style="min-height:400px;"></div>
+    </div>
+
+    <!-- 模型对比 -->
+    <div class="glass-card animate-in">
+        <div class="card-header-custom">
+            <i class="bi bi-bar-chart"></i>
+            模型对比
+        </div>
+        <div class="table-responsive">
+            <table class="table table-custom mb-0" id="modelCompTable">
+                <thead>
+                    <tr><th>模型</th><th>RMSE</th><th>MAE</th><th>R²</th><th>方向准确率</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let predictionChart;
+
+function _aqiLevel(v) {
+    if (v <= 50) return '优';
+    if (v <= 100) return '良';
+    if (v <= 150) return '轻度污染';
+    if (v <= 200) return '中度污染';
+    if (v <= 300) return '重度污染';
+    return '严重污染';
+}
+
+function initChart() {
+    predictionChart = echarts.init(document.getElementById('predictionChart'));
+}
+
+async function runPrediction() {
+    const city = document.getElementById('predCity').value;
+    const days = document.getElementById('predDays').value;
+
+    document.getElementById('predLoading').style.display = 'block';
+    document.getElementById('predResult').style.display = 'none';
+    document.getElementById('predictBtn').disabled = true;
+
+    try {
+        const res = await fetch(`/api/predict/${encodeURIComponent(city)}/${days}`);
+        const data = await res.json();
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        document.getElementById('predLoading').style.display = 'none';
+        document.getElementById('predResult').style.display = 'block';
+
+        // 指标（最佳模型）
+        const metrics = data.metrics || {};
+        document.getElementById('metricDirAcc').textContent = metrics.direction_accuracy || '--';
+        document.getElementById('metricRmse').textContent = metrics.rmse || '--';
+        document.getElementById('metricMae').textContent = metrics.mae || '--';
+        document.getElementById('metricR2').textContent = metrics.r2 || '--';
+        document.getElementById('predCityName').textContent = data.city;
+
+        // 预测图表
+        const preds = data.predictions || [];
+        const hist = data.history || {dates: [], aqi: []};
+        const predDates = preds.map(p => p.date);
+        const histDates = hist.dates || [];
+        const allDates = [...histDates, ...predDates];
+        const histAqi = hist.aqi || [];
+        const predAqi = preds.map(p => p.aqi);
+        const allAqi = [...histAqi, ...predAqi];
+        const levels = preds.map(p => p.level);
+
+        const levelColors = {'优':'#10b981','良':'#f59e0b','轻度污染':'#f97316','中度污染':'#ef4444','重度污染':'#7c2d12','严重污染':'#450a0a'};
+
+        predictionChart.setOption({
+            backgroundColor: 'transparent',
+            tooltip: { trigger: 'axis', backgroundColor:'rgba(15,31,61,0.9)', borderColor:'rgba(37,99,235,0.2)', textStyle:{color:'#f1f5f9'},
+                formatter: function(params) {
+                    const idx = params[0].dataIndex;
+                    const d = allDates[idx];
+                    const v = allAqi[idx];
+                    const l = idx >= histDates.length ? levels[idx - histDates.length] : _aqiLevel(v);
+                    const tag = idx >= histDates.length ? ' (预测)' : ' (历史)';
+                    return `${d}${tag}<br/>AQI: <b>${v}</b><br/>等级: ${l}`;
+                }
+            },
+            grid: { left:'3%', right:'4%', bottom:'3%', top:40, containLabel:true },
+            xAxis: { type:'category', data:allDates, axisLabel:{color:'#64748b',rotate:allDates.length>20?30:0}, axisLine:{lineStyle:{color:'rgba(148,163,184,0.15)'}}, splitLine:{lineStyle:{color:'rgba(148,163,184,0.06)'}} },
+            yAxis: { type:'value', name:'AQI', nameTextStyle:{color:'#64748b'}, axisLabel:{color:'#64748b'},
+                axisLine:{lineStyle:{color:'rgba(148,163,184,0.15)'}}, splitLine:{lineStyle:{color:'rgba(148,163,184,0.06)'}}
+            },
+            series: [
+                {
+                    type: 'line', name: '历史AQI', smooth: true,
+                    data: [...histAqi, ...new Array(predDates.length).fill(null)],
+                    lineStyle: { color:'#3b82f6', width: 2.5 },
+                    itemStyle: { color:'#3b82f6' },
+                    symbol: 'circle', symbolSize: 4
+                },
+                {
+                    type: 'line', name: '预测AQI', smooth: true,
+                    data: [...new Array(histDates.length).fill(null), ...predAqi],
+                    lineStyle: { color:'#10b981', width: 3, type:'dashed' },
+                    itemStyle: { color:'#10b981' },
+                    areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(16,185,129,0.2)'},{offset:1,color:'rgba(16,185,129,0)'}]) },
+                    symbol: 'circle', symbolSize: 10,
+                    markArea: {
+                        silent: true,
+                        data: [[
+                            { xAxis: histDates.length > 0 ? histDates[histDates.length-1] : '', itemStyle: { color: 'rgba(16,185,129,0.04)' } },
+                            { xAxis: 'max' }
+                        ]]
+                    },
+                    markLine: {
+                        silent: true,
+                        data: [
+                            {yAxis:50, lineStyle:{color:'#10b981',type:'dashed',width:1}, label:{show:true,formatter:'优',color:'#10b981'}},
+                            {yAxis:100, lineStyle:{color:'#f59e0b',type:'dashed',width:1}, label:{show:true,formatter:'良',color:'#f59e0b'}},
+                            {yAxis:150, lineStyle:{color:'#f97316',type:'dashed',width:1}, label:{show:true,formatter:'轻度',color:'#f97316'}},
+                            {yAxis:200, lineStyle:{color:'#ef4444',type:'dashed',width:1}, label:{show:true,formatter:'中度',color:'#ef4444'}},
+                        ]
+                    },
+                    label: {
+                        show: true,
+                        position: 'top',
+                        formatter: function(p) {
+                            if (p.dataIndex < histDates.length) return '';
+                            const li = p.dataIndex - histDates.length;
+                            return levels[li] || '';
+                        },
+                        color: function(p) {
+                            if (p.dataIndex < histDates.length) return '#94a3b8';
+                            const li = p.dataIndex - histDates.length;
+                            return levelColors[levels[li]] || '#94a3b8';
+                        },
+                        fontSize: 11,
+                        fontWeight: 600,
+                    }
+                }
+            ],
+            legend: {
+                data: ['历史AQI', '预测AQI'],
+                top: 0,
+                textStyle: { color: '#94a3b8' }
+            }
+        });
+
+        // 模型对比
+        if (data.model_comparison) {
+            const tbody = document.querySelector('#modelCompTable tbody');
+            tbody.innerHTML = '';
+            for (const [name, m] of Object.entries(data.model_comparison)) {
+                const nameMap = {'linear_regression':'线性回归','random_forest':'随机森林','gradient_boosting':'梯度提升'};
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${nameMap[name]||name}</strong></td>
+                    <td style="font-family:'JetBrains Mono',monospace;">${m.rmse}</td>
+                    <td style="font-family:'JetBrains Mono',monospace;">${m.mae}</td>
+                    <td style="font-family:'JetBrains Mono',monospace;">${m.r2}</td>
+                    <td>
+                        <span style="color:${m.direction_accuracy>=70?'var(--green-light)':'var(--red-alert)'};font-weight:600;">
+                            ${m.direction_accuracy}%
+                        </span>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            }
+        }
+    } catch (err) {
+        document.getElementById('predLoading').style.display = 'none';
+        alert('预测失败: ' + err.message);
+    } finally {
+        document.getElementById('predictBtn').disabled = false;
+    }
+}
+
+window.addEventListener('DOMContentLoaded', initChart);
+window.addEventListener('resize', () => predictionChart?.resize());
+</script>
+{% endblock %}

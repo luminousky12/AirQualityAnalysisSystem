@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 城市空气质量数据分析与可视化系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy-deep: #0a1628;
+            --navy-dark: #0f1f3d;
+            --blue-accent: #2563eb;
+            --green-primary: #10b981;
+            --green-light: #34d399;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border-color: rgba(148, 163, 184, 0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--navy-deep);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background:
+                radial-gradient(ellipse 600px 400px at 30% 40%, rgba(37, 99, 235, 0.08) 0%, transparent 70%),
+                radial-gradient(ellipse 500px 350px at 70% 60%, rgba(16, 185, 129, 0.07) 0%, transparent 70%);
+            animation: bgFloat 20s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes bgFloat {
+            0%, 100% { transform: translate(0, 0); }
+            33% { transform: translate(20px, -30px); }
+            66% { transform: translate(-15px, 20px); }
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image:
+                linear-gradient(rgba(37, 99, 235, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(37, 99, 235, 0.025) 1px, transparent 1px);
+            background-size: 80px 80px;
+            pointer-events: none;
+        }
+
+        .particle {
+            position: fixed;
+            width: 4px; height: 4px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.3);
+            pointer-events: none;
+            animation: particleFloat linear infinite;
+        }
+
+        @keyframes particleFloat {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+
+        .register-wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 460px;
+            padding: 40px 20px;
+        }
+
+        .register-card {
+            background: rgba(15, 31, 61, 0.75);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 44px 40px;
+            animation: cardEntry 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        @keyframes cardEntry {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .register-header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .register-logo {
+            width: 56px; height: 56px;
+            background: linear-gradient(135deg, var(--green-primary), var(--blue-accent));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+            margin: 0 auto 20px;
+            box-shadow: 0 8px 30px rgba(16, 185, 129, 0.3);
+        }
+
+        .register-header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .register-header p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .form-group { margin-bottom: 18px; }
+
+        .form-group label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 1rem;
+            transition: color 0.3s ease;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            background: rgba(10, 22, 40, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px 16px 12px 46px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            font-family: inherit;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .input-wrapper input:focus {
+            border-color: var(--green-primary);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+            background: rgba(10, 22, 40, 0.8);
+        }
+
+        .input-wrapper input:focus ~ i { color: var(--green-primary); }
+        .input-wrapper input::placeholder { color: var(--text-muted); }
+
+        .password-strength {
+            height: 3px;
+            border-radius: 2px;
+            margin-top: 8px;
+            background: var(--border-color);
+            overflow: hidden;
+        }
+
+        .password-strength-bar {
+            height: 100%;
+            border-radius: 2px;
+            width: 0;
+            transition: all 0.3s ease;
+        }
+
+        .btn-register {
+            width: 100%;
+            padding: 13px;
+            background: linear-gradient(135deg, var(--green-primary), #059669);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 0.95rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+            margin-top: 8px;
+        }
+
+        .btn-register:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(16, 185, 129, 0.4);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 28px 0;
+        }
+
+        .divider::before, .divider::after {
+            content: ''; flex: 1; height: 1px; background: var(--border-color);
+        }
+
+        .divider span {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .login-link {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .login-link a {
+            color: var(--green-primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .login-link a:hover { color: var(--green-light); }
+
+        @media (max-width: 480px) {
+            .register-card { padding: 36px 24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="particle" style="left:10%;animation-duration:12s;animation-delay:0s;width:3px;height:3px;"></div>
+    <div class="particle" style="left:25%;animation-duration:15s;animation-delay:2s;width:5px;height:5px;background:rgba(37,99,235,0.2);"></div>
+    <div class="particle" style="left:50%;animation-duration:10s;animation-delay:4s;"></div>
+    <div class="particle" style="left:75%;animation-duration:14s;animation-delay:1s;width:6px;height:6px;background:rgba(6,182,212,0.25);"></div>
+    <div class="particle" style="left:90%;animation-duration:11s;animation-delay:3s;"></div>
+
+    <div class="register-wrapper">
+        <div class="register-card">
+            <div class="register-header">
+                <div class="register-logo">
+                    <i class="bi bi-wind"></i>
+                </div>
+                <h1>创建新账号</h1>
+                <p>注册以开始使用空气质量分析平台</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-dismissible fade show mb-3" style="
+                            background: {% if category == 'danger' %}rgba(239,68,68,0.1){% elif category == 'success' %}rgba(16,185,129,0.1){% else %}rgba(37,99,235,0.1){% endif %};
+                            border: 1px solid {% if category == 'danger' %}rgba(239,68,68,0.2){% elif category == 'success' %}rgba(16,185,129,0.2){% else %}rgba(37,99,235,0.2){% endif %};
+                            color: {% if category == 'danger' %}#ef4444{% elif category == 'success' %}#34d399{% else %}#3b82f6{% endif %};
+                            border-radius: 10px;
+                            font-size: 0.85rem;
+                        ">
+                            <i class="bi {% if category == 'danger' %}bi-exclamation-triangle{% elif category == 'success' %}bi-check-circle{% else %}bi-info-circle{% endif %} me-2"></i>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('auth.register') }}">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <div class="input-wrapper">
+                        <input type="text" name="username" placeholder="3-20个字符" required minlength="3" maxlength="20" autocomplete="username">
+                        <i class="bi bi-person"></i>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>邮箱</label>
+                    <div class="input-wrapper">
+                        <input type="email" name="email" placeholder="your@email.com" required autocomplete="email">
+                        <i class="bi bi-envelope"></i>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>密码</label>
+                    <div class="input-wrapper">
+                        <input type="password" name="password" placeholder="至少6个字符" required minlength="6" id="password" autocomplete="new-password">
+                        <i class="bi bi-lock"></i>
+                    </div>
+                    <div class="password-strength">
+                        <div class="password-strength-bar" id="strengthBar"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>确认密码</label>
+                    <div class="input-wrapper">
+                        <input type="password" name="confirm_password" placeholder="再次输入密码" required minlength="6" autocomplete="new-password">
+                        <i class="bi bi-shield-check"></i>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-register">注 册</button>
+            </form>
+
+            <div class="divider">
+                <span>已有账号？</span>
+            </div>
+
+            <div class="login-link">
+                返回 <a href="{{ url_for('auth.login') }}">登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const passwordInput = document.getElementById('password');
+        const strengthBar = document.getElementById('strengthBar');
+
+        if (passwordInput && strengthBar) {
+            passwordInput.addEventListener('input', function() {
+                const val = this.value;
+                let strength = 0;
+                if (val.length >= 6) strength++;
+                if (val.length >= 10) strength++;
+                if (/[A-Z]/.test(val)) strength++;
+                if (/[0-9]/.test(val)) strength++;
+                if (/[^A-Za-z0-9]/.test(val)) strength++;
+
+                const percent = Math.min((strength / 5) * 100, 100);
+                const colors = ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#10b981'];
+                strengthBar.style.width = percent + '%';
+                strengthBar.style.background = colors[Math.min(strength - 1, 4)] || 'transparent';
+            });
+        }
+    </script>
+</body>
+</html>

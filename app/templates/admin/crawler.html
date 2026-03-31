@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}数据采集 - 管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="breadcrumb-custom">
+        <a href="{{ url_for('dashboard.index') }}">首页</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <a href="{{ url_for('admin.index') }}">管理后台</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span>数据采集</span>
+    </div>
+    <h1 class="page-title">数据采集管理</h1>
+    <p class="page-subtitle">空气质量数据爬取任务管理</p>
+</div>
+
+<!-- Crawler Status -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-1 text-center" style="padding:32px;">
+            <div class="stat-icon green mx-auto mb-3"><i class="bi bi-cloud-download"></i></div>
+            <h5 style="color:var(--text-primary);font-weight:600;margin-bottom:4px;">空气质量数据</h5>
+            <p style="color:var(--text-muted);font-size:0.82rem;margin-bottom:16px;">从 AQICN 等平台采集</p>
+            <button class="btn btn-primary-custom" id="startCrawler">
+                <i class="bi bi-play-fill me-1"></i> 启动采集
+            </button>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-2 text-center" style="padding:32px;">
+            <div class="stat-icon blue mx-auto mb-3"><i class="bi bi-cloud-sun"></i></div>
+            <h5 style="color:var(--text-primary);font-weight:600;margin-bottom:4px;">气象数据</h5>
+            <p style="color:var(--text-muted);font-size:0.82rem;margin-bottom:16px;">从和风天气 API 采集</p>
+            <button class="btn btn-outline-custom" id="startWeatherCrawler">
+                <i class="bi bi-play-fill me-1"></i> 启动采集
+            </button>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass-card animate-in animate-delay-3 text-center" style="padding:32px;">
+            <div class="stat-icon amber mx-auto mb-3"><i class="bi bi-arrow-repeat"></i></div>
+            <h5 style="color:var(--text-primary);font-weight:600;margin-bottom:4px;">定时更新</h5>
+            <p style="color:var(--text-muted);font-size:0.82rem;margin-bottom:16px;">每日自动采集最新数据</p>
+            <button class="btn btn-outline-custom">
+                <i class="bi bi-gear me-1"></i> 配置任务
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Crawler Progress -->
+<div class="glass-card animate-in animate-delay-2 mb-4">
+    <div class="card-header-custom">
+        <i class="bi bi-bar-chart-steps"></i>
+        采集进度
+    </div>
+    <div id="crawlerProgress" style="padding:30px;text-align:center;color:var(--text-muted);">
+        <i class="bi bi-hourglass-split fs-3 d-block mb-2"></i>
+        等待启动采集任务...
+    </div>
+</div>
+
+<!-- Data Overview -->
+<div class="glass-card animate-in animate-delay-3">
+    <div class="card-header-custom">
+        <i class="bi bi-info-circle"></i>
+        数据概览
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom mb-0">
+            <thead>
+                <tr>
+                    <th>城市</th>
+                    <th>数据条数</th>
+                    <th>时间范围</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if stats.city_data %}
+                    {% for city, count in stats.city_data.items() %}
+                    <tr>
+                        <td><strong>{{ city }}</strong></td>
+                        <td style="font-family:'JetBrains Mono',monospace;">{{ '{:,}'.format(count) }}</td>
+                        <td style="color:var(--text-muted);">{{ stats.date_start }} ~ {{ stats.date_end }}</td>
+                        <td>
+                            <span style="display:inline-flex;align-items:center;gap:4px;color:var(--green-light);font-size:0.82rem;">
+                                <span style="width:6px;height:6px;border-radius:50%;background:var(--green-primary);"></span>
+                                已就绪
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="4" class="text-center" style="padding:40px;color:var(--text-muted);">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        暂无采集数据
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

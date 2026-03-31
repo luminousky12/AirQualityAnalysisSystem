@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}数据查询 - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="breadcrumb-custom">
+        <a href="{{ url_for('dashboard.index') }}">首页</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span>数据查询</span>
+    </div>
+    <h1 class="page-title">数据查询</h1>
+    <p class="page-subtitle">多条件筛选查询空气质量监测数据</p>
+</div>
+
+<!-- Filter Bar -->
+<div class="glass-card mb-4 animate-in">
+    <div class="card-header-custom">
+        <i class="bi bi-funnel"></i>
+        筛选条件
+    </div>
+    <div class="row g-3 align-items-end">
+        <div class="col-lg-2 col-md-4">
+            <label class="form-label-custom">城市</label>
+            <select class="form-select form-control-custom" id="filterCity">
+                <option value="">全部城市</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <label class="form-label-custom">开始日期</label>
+            <input type="date" class="form-control form-control-custom" id="filterStartDate">
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <label class="form-label-custom">结束日期</label>
+            <input type="date" class="form-control form-control-custom" id="filterEndDate">
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <label class="form-label-custom">空气质量等级</label>
+            <select class="form-select form-control-custom" id="filterLevel">
+                <option value="">全部等级</option>
+                <option value="优">优</option>
+                <option value="良">良</option>
+                <option value="轻度污染">轻度污染</option>
+                <option value="中度污染">中度污染</option>
+                <option value="重度污染">重度污染</option>
+                <option value="严重污染">严重污染</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <label class="form-label-custom">指标排序</label>
+            <select class="form-select form-control-custom" id="filterSort">
+                <option value="date_desc">日期 (最新)</option>
+                <option value="date_asc">日期 (最早)</option>
+                <option value="aqi_desc">AQI (高到低)</option>
+                <option value="aqi_asc">AQI (低到高)</option>
+                <option value="pm25_desc">PM2.5 (高到低)</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <button class="btn btn-primary-custom w-100" id="searchBtn">
+                <i class="bi bi-search me-1"></i> 查询
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Results -->
+<div class="glass-card animate-in animate-delay-1">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="card-header-custom mb-0">
+            <i class="bi bi-table"></i>
+            查询结果
+            <span id="resultCount" style="color:var(--green-light);margin-left:8px;">--</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-custom btn-sm" id="exportCsv">
+                <i class="bi bi-filetype-csv me-1"></i> 导出 CSV
+            </button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom mb-0">
+            <thead>
+                <tr>
+                    <th>城市</th>
+                    <th>日期</th>
+                    <th>小时</th>
+                    <th>AQI</th>
+                    <th>PM2.5</th>
+                    <th>PM10</th>
+                    <th>SO2</th>
+                    <th>NO2</th>
+                    <th>CO</th>
+                    <th>O3</th>
+                    <th>等级</th>
+                    <th>首要污染物</th>
+                </tr>
+            </thead>
+            <tbody id="queryResults">
+                <tr>
+                    <td colspan="12" class="text-center" style="padding:40px;color:var(--text-muted);">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        请设置筛选条件后点击查询
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <nav class="mt-3" id="pagination" style="display:none;">
+        <ul class="pagination justify-content-center mb-0" id="paginationList"></ul>
+    </nav>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+const perPage = 20;
+
+const levelColors = {
+    '优': 'var(--green-light)', '良': 'var(--amber-warn)',
+    '轻度污染': '#f97316', '中度污染': 'var(--red-alert)',
+    '重度污染': '#7c2d12', '严重污染': '#450a0a'
+};
+const levelBadge = {
+    '优': 'badge-excellent', '良': 'badge-good',
+    '轻度污染': 'badge-light', '中度污染': 'badge-moderate',
+    '重度污染': 'badge-moderate', '严重污染': 'badge-moderate'
+};
+
+function getParams() {
+    return {
+        city: document.getElementById('filterCity').value,
+        start_date: document.getElementById('filterStartDate').value,
+        end_date: document.getElementById('filterEndDate').value,
+        level: document.getElementById('filterLevel').value,
+        sort: document.getElementById('filterSort').value,
+        page: currentPage,
+        per_page: perPage
+    };
+}
+
+function buildQuery(params) {
+    return Object.entries(params).filter(([_,v])=>v).map(([k,v])=>`${k}=${encodeURIComponent(v)}`).join('&');
+}
+
+async function loadData() {
+    const params = getParams();
+    const res = await fetch('/api/data/query?' + buildQuery(params));
+    const json = await res.json();
+
+    document.getElementById('resultCount').textContent = `共 ${json.total.toLocaleString()} 条`;
+
+    const tbody = document.getElementById('queryResults');
+    if (!json.data.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center" style="padding:40px;color:var(--text-muted);"><i class="bi bi-inbox fs-3 d-block mb-2"></i>暂无匹配数据</td></tr>';
+        document.getElementById('pagination').style.display = 'none';
+        return;
+    }
+
+    tbody.innerHTML = json.data.map(r => `<tr>
+        <td><strong>${r.city}</strong></td>
+        <td>${r.date}</td>
+        <td>${r.hour}:00</td>
+        <td><span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${levelColors[r.quality_level]||'var(--text-secondary)'};">${r.aqi}</span></td>
+        <td>${r.pm25}</td><td>${r.pm10}</td><td>${r.so2}</td><td>${r.no2}</td><td>${r.co}</td><td>${r.o3}</td>
+        <td><span class="badge badge-quality ${levelBadge[r.quality_level]||''}">${r.quality_level}</span></td>
+        <td>${r.primary_pollutant}</td>
+    </tr>`).join('');
+
+    renderPagination(json.total_pages, json.page);
+}
+
+function renderPagination(totalPages, page) {
+    const nav = document.getElementById('pagination');
+    if (totalPages <= 1) { nav.style.display = 'none'; return; }
+    nav.style.display = 'block';
+
+    let pages = [];
+    if (totalPages <= 7) {
+        for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+        pages = [1];
+        if (page > 3) pages.push('...');
+        for (let i = Math.max(2, page-1); i <= Math.min(totalPages-1, page+1); i++) pages.push(i);
+        if (page < totalPages-2) pages.push('...');
+        pages.push(totalPages);
+    }
+
+    const linkStyle = "background:transparent;border-color:var(--border-color);color:var(--text-secondary);";
+    const activeStyle = "background:var(--green-primary);border-color:var(--green-primary);color:white;";
+
+    document.getElementById('paginationList').innerHTML =
+        `<li class="page-item ${page===1?'disabled':''}">
+            <a class="page-link" href="#" style="${linkStyle}" onclick="goPage(${page-1});return false;"><i class="bi bi-chevron-left"></i></a>
+        </li>` +
+        pages.map(p => p === '...'
+            ? '<li class="page-item disabled"><a class="page-link" href="#" style="'+linkStyle+'">...</a></li>'
+            : `<li class="page-item ${p===page?'active':''}"><a class="page-link" href="#" style="${p===page?activeStyle:linkStyle}" onclick="goPage(${p});return false;">${p}</a></li>`
+        ).join('') +
+        `<li class="page-item ${page===totalPages?'disabled':''}">
+            <a class="page-link" href="#" style="${linkStyle}" onclick="goPage(${page+1});return false;"><i class="bi bi-chevron-right"></i></a>
+        </li>`;
+}
+
+function goPage(p) { currentPage = p; loadData(); window.scrollTo(0, 0); }
+
+async function loadCities() {
+    const res = await fetch('/api/data/query?per_page=1');
+    const json = await res.json();
+    const sel = document.getElementById('filterCity');
+    json.cities.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c; opt.textContent = c;
+        sel.appendChild(opt);
+    });
+}
+
+function exportCsv() {
+    const params = getParams();
+    delete params.page; delete params.per_page;
+    const qs = buildQuery(params) + '&format=csv';
+    window.location.href = '/api/data/export?' + qs;
+}
+
+document.getElementById('searchBtn').addEventListener('click', () => { currentPage = 1; loadData(); });
+document.getElementById('exportCsv').addEventListener('click', exportCsv);
+
+window.addEventListener('DOMContentLoaded', () => { loadCities(); loadData(); });
+</script>
+{% endblock %}
